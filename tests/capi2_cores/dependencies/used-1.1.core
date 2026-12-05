@@ -16,3 +16,8 @@ targets:
     filesets:
       - rtl
     toplevel: used_1_1
+    tools:
+      icarus:
+        iverilog_options: [-DDEPENDENCY]
+      modelsim:
+        vlog_options: [+define+DEPENDENCY]
