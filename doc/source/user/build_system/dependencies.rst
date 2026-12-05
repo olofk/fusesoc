@@ -85,8 +85,12 @@ More specifically, the following sections specified in the ``default`` target of
 * ``generate``: List of generators.
 * ``parameters``: List of available parameters.
 * ``vpi``: List of VPI objects.
+* ``tools``: With the :ref:`Edalize tool API <ug_build_system_tool_options>`, options for the selected tool are merged into the build.
+  For example, if both the dependency and the top-level core specify ``tools.icarus.iverilog_options``, the dependency's options precede the top-level core's options in the list.
+* ``flow_options``: Options for the :ref:`Edalize flow API <ug_build_system_flow_options>`.
+* ``filters``: EDAM filters to apply to the build.
 
-Notably *not* included are the ``tools``, ``toplevel``, ``description``, and ``default_tool`` sections of the ``default`` target.
+The dependency's ``toplevel``, ``description``, ``default_tool``, and ``flow`` are not inherited.
 Also, no target other than ``default`` is considered when including a dependency.
 
 Version constraints
