@@ -880,3 +880,33 @@ def test_inheritance():
 
     capi2_data = parser.read(core_file)
     assert expected == capi2_data
+
+def test_inheritance_respects_nested_list_replacement():
+    from fusesoc.utils import yaml_read
+
+    data = yaml_read("""
+targets:
+  default: &default
+    filesets: [rtl]
+    tools:
+      icarus:
+        iverilog_options: [-g2012]
+        defines_append: [BASE]
+  sim:
+    <<: *default
+    filesets: [tb]
+    tools:
+      icarus:
+        iverilog_options: [-Wall]
+        defines_append: [SIM]
+  inherited:
+    <<: *default
+""")
+    targets = data["targets"]
+    original = targets["default"]["tools"]["icarus"]
+    sim = targets["sim"]["tools"]["icarus"]
+    assert targets["sim"]["filesets"] == ["tb"]
+    assert sim["iverilog_options"] == ["-Wall"]
+    assert sim["defines_append"] == ["BASE", "SIM"]
+    assert original == {"iverilog_options": ["-g2012"], "defines_append": ["BASE"]}
+    assert targets["inherited"]["tools"]["icarus"] == original
