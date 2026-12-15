@@ -4,7 +4,7 @@
 from collections.abc import Mapping
 from typing import Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from typing_extensions import Self
 
 from ..exprs import Expr
@@ -35,17 +35,29 @@ class FrozenModel(BaseModel):
 ExprOrStr = TypeVar("ExprOrStr", str, Expr)
 
 
-def _merge_append_keys(data: Any, keys: tuple[str, ...]) -> Any:
-    """Merge `<key>_append` lists into `<key>` lists at parse time."""
+APPEND_SUFFIX = "_append"
+
+
+def fold_append_lists(data: Any) -> Any:
+    """Return `data` with every `<key>_append` list added to the `<key>` list.
+
+    This applies at any depth, so it also covers free-form mappings such as
+    tool options, flow options and generator parameters. An `_append` key whose
+    value or base is not a list is left as it is. `data` is not modified: YAML
+    aliases can make several places share one list.
+    """
+    if isinstance(data, list):
+        return [fold_append_lists(item) for item in data]
     if not isinstance(data, dict):
         return data
-    for key in keys:
-        ak = f"{key}_append"
-        if ak in data:
-            base = list(data.get(key, []))
-            base.extend(data.pop(ak))
-            data[key] = base
-    return data
+    folded = {key: fold_append_lists(value) for key, value in data.items()}
+    # YAML can produce non-string keys (`on:` is a bool): leave them to pydantic
+    for key in [k for k in folded if isinstance(k, str) and k.endswith(APPEND_SUFFIX)]:
+        base_key = key.removesuffix(APPEND_SUFFIX)
+        base = folded.get(base_key, [])
+        if isinstance(folded[key], list) and isinstance(base, list):
+            folded[base_key] = base + folded.pop(key)
+    return folded
 
 
 class License(FrozenModel):
@@ -76,8 +88,3 @@ class Script(FrozenModel, Generic[ExprOrStr]):
     env: Mapping[str, str] = Field(default_factory=dict)
     cmd: tuple[ExprOrStr, ...] = ()
     filesets: tuple[ExprOrStr, ...] = ()
-
-    @model_validator(mode="before")
-    @staticmethod
-    def _merge_appends(data: Any) -> Any:
-        return _merge_append_keys(data, ("cmd", "filesets"))

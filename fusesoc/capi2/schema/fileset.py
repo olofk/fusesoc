@@ -2,12 +2,11 @@
 # SPDX-FileCopyrightText: FuseSoC contributors
 
 from collections.abc import Mapping
-from typing import Any, Generic
+from typing import Generic
 
-from pydantic import model_validator
 from typing_extensions import TypeAliasType
 
-from .common import ExprOrStr, FrozenModel, _merge_append_keys
+from .common import ExprOrStr, FrozenModel
 
 
 class FileAttributes(FrozenModel, Generic[ExprOrStr]):
@@ -33,11 +32,6 @@ class Fileset(FrozenModel, Generic[ExprOrStr]):
     tags: tuple[ExprOrStr, ...] = ()
     files: tuple[FileEntry[ExprOrStr], ...] = ()
     depend: tuple[ExprOrStr, ...] = ()
-
-    @model_validator(mode="before")
-    @staticmethod
-    def _merge_appends(data: Any) -> Any:
-        return _merge_append_keys(data, ("files", "depend"))
 
 
 def normalize_filesets(
