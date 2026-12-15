@@ -7,7 +7,7 @@ from typing import Any, Generic, Literal
 from pydantic import Field, JsonValue, model_validator
 
 from ..flags import Flags
-from .common import ExprOrStr, FrozenModel, _merge_append_keys
+from .common import ExprOrStr, FrozenModel
 
 
 class GenerateInstance(FrozenModel):
@@ -24,22 +24,10 @@ class Hooks(FrozenModel, Generic[ExprOrStr]):
     pre_run: tuple[ExprOrStr, ...] = ()
     post_run: tuple[ExprOrStr, ...] = ()
 
-    @model_validator(mode="before")
-    @staticmethod
-    def _merge_appends(data: Any) -> Any:
-        return _merge_append_keys(
-            data, ("pre_build", "post_build", "pre_run", "post_run")
-        )
-
 
 class Vpi(FrozenModel, Generic[ExprOrStr]):
     filesets: tuple[ExprOrStr, ...] = ()
     libs: tuple[ExprOrStr, ...] = ()
-
-    @model_validator(mode="before")
-    @staticmethod
-    def _merge_appends(data: Any) -> Any:
-        return _merge_append_keys(data, ("filesets", "libs"))
 
 
 class Target(FrozenModel, Generic[ExprOrStr]):
@@ -62,9 +50,6 @@ class Target(FrozenModel, Generic[ExprOrStr]):
     def _normalize(data: Any) -> Any:
         if not isinstance(data, dict):
             return data
-        data = _merge_append_keys(
-            data, ("filesets", "filters", "parameters", "vpi", "generate")
-        )
         if "toplevel" in data and isinstance(data["toplevel"], str):
             data = {**data, "toplevel": (data["toplevel"],)}
         return data

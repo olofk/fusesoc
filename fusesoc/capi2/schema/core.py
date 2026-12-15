@@ -2,11 +2,19 @@
 # SPDX-FileCopyrightText: FuseSoC contributors
 
 from collections.abc import Mapping
-from typing import Generic
+from typing import Any, Generic
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
-from .common import ExprOrStr, FrozenModel, Generator, License, Parameter, Script
+from .common import (
+    ExprOrStr,
+    FrozenModel,
+    Generator,
+    License,
+    Parameter,
+    Script,
+    fold_append_lists,
+)
 from .fileset import Fileset
 from .providers import Provider
 from .target import GenerateInstance, Target, Vpi
@@ -28,3 +36,8 @@ class Core(FrozenModel, Generic[ExprOrStr]):
     vpi: Mapping[ExprOrStr, Vpi[ExprOrStr]] = Field(default_factory=dict)
     virtual: tuple[ExprOrStr, ...] = ()
     mapping: Mapping[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @staticmethod
+    def _fold_appends(data: Any) -> Any:
+        return fold_append_lists(data)

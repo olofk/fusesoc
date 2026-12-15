@@ -10,6 +10,13 @@ filesets:
   fs3: {files: [file3]}
   fs4: {files: [file4]}
 
+generate:
+  gen_append:
+    generator: gen
+    parameters:
+      args: [a]
+      args_append: [b]
+
 targets:
   no_fs_no_fsappend:
     toplevel : dummy
@@ -20,3 +27,14 @@ targets:
   fs_fsappend:
     filesets : [fs1, fs2]
     filesets_append : [fs3, fs4]
+  options_append:
+    flow: sim
+    generate: [gen_append]
+    flow_options:
+      tool: icarus
+      iverilog_options: [-g2012]
+      iverilog_options_append: [-Wall]
+    tools:
+      icarus:
+        iverilog_options: [-g2012]
+        iverilog_options_append: [-Wall]

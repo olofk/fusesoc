@@ -209,6 +209,21 @@ def test_capi2_append():
     expected = ["file1", "file2", "file3", "file4"]
     assert expected == result
 
+    # `_append` works at any depth, not only for the keys the schema names
+    flags["target"] = "options_append"
+    flags["tool"] = "icarus"
+    expected_options = {"iverilog_options": ["-g2012", "-Wall"]}
+    assert expected_options == core.get_tool_options(flags)
+    assert {"tool": "icarus", **expected_options} == core.get_flow_options(flags)
+    assert [
+        {
+            "name": "gen_append",
+            "generator": "gen",
+            "pos": "append",
+            "config": {"args": ["a", "b"]},
+        }
+    ] == core.get_ttptttg(flags)
+
 
 def test_capi2_get_depends():
     from fusesoc.capi2.coreparser import Core2Parser
