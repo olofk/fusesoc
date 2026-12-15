@@ -323,9 +323,12 @@ class Edalizer:
                 snippets.append(snippet)
 
         top_core = self.resolved_cores[-1]
+        target = top_core.get_target({**self.flags, "is_toplevel": True})
         self.edam = {
             "version": "0.2.1",
-            "name": self.system_name or top_core.name.sanitized_name,
+            "name": self.system_name
+            or (target.system_name if target else None)
+            or top_core.name.sanitized_name,
             "toplevel": top_core.get_toplevel(self.flags),
         }
 

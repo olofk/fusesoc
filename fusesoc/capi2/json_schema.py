@@ -608,6 +608,11 @@ capi2_schema = """
                 }
               }
             },
+            "system_name": {
+              "description": "Base name of generated tool outputs for the target",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+            },
             "toplevel": {
               "description": "Top-level module. Normally a single module/entity but can be a list of several items",
               "anyOf": [

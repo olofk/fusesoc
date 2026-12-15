@@ -45,6 +45,9 @@ class Vpi(FrozenModel, Generic[ExprOrStr]):
 class Target(FrozenModel, Generic[ExprOrStr]):
     default_tool: str | None = None
     description: str = ""
+    system_name: str | None = Field(
+        default=None, pattern=r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+    )
     flow: str | None = None
     flow_options: Mapping[str, JsonValue] = Field(default_factory=dict)
     tools: Mapping[ExprOrStr, Mapping[str, JsonValue]] = Field(default_factory=dict)
