@@ -1,0 +1,60 @@
+CAPI=2:
+# Copyright FuseSoC contributors
+# Licensed under the 2-Clause BSD License, see LICENSE for details.
+# SPDX-License-Identifier: BSD-2-Clause
+
+name: ::field_exprs:0
+
+filesets:
+  fs:
+    file_type: "flag ? (on) !flag ? (off)"
+    logical_name: "flag ? (on) !flag ? (off)"
+    files:
+      - a.v
+      - b.v:
+          file_type: "flag ? (on_b) !flag ? (off_b)"
+          logical_name: "flag ? (on_b) !flag ? (off_b)"
+          include_path: "flag ? (on) !flag ? (off)"
+          copyto: "flag ? (on) !flag ? (off)"
+          define: {"flag ? (KEY)": 1, D: "flag ? (on) !flag ? (off)"}
+
+generators:
+  g:
+    command: "flag ? (on) !flag ? (off)"
+    interpreter: "flag ? (on) !flag ? (off)"
+    file_input_parameters: "flag ? (on) !flag ? (off)"
+    description: Is this prose (or an expression)?
+
+generate:
+  gen:
+    generator: "flag ? (on) !flag ? (off)"
+    parameters:
+      p: ["flag ? (on)", "!flag ? (off)"]
+      "flag ? (key)": 1
+
+parameters:
+  param:
+    datatype: str
+    paramtype: plusarg
+    default: "flag ? (on) !flag ? (off)"
+
+scripts:
+  s:
+    cmd: [x]
+    env: {"flag ? (KEY)": "1", E: "flag ? (on) !flag ? (off)"}
+
+targets:
+  default:
+    flow: "flag ? (on) !flag ? (off)"
+    flow_options:
+      opt: "flag ? (on)"
+      nested: {l: ["flag ? (on)", "!flag ? (off)"], "flag ? (key)": 1}
+    tools:
+      icarus:
+        iverilog_options: ["flag ? (-x)", "!flag ? (-y)"]
+        "flag ? (key)": 1
+    filesets: [fs]
+    parameters: [param]
+    hooks:
+      pre_build: [s]
+    generate: [{gen: {q: "flag ? (on)"}}, {"flag ? (gen)": {}}]

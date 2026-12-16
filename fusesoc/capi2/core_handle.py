@@ -16,6 +16,7 @@ def evaluate_exprs(data: Any, defs: FlagDefs) -> Any:
     match data:
         case dict():
             result: dict[Any, Any] = {}
+            from_exprs: dict[Any, Any] = {}
             for k, v in data.items():
                 if isinstance(v, Expr):
                     new_v: Any = v.expand(defs)
@@ -26,13 +27,13 @@ def evaluate_exprs(data: Any, defs: FlagDefs) -> Any:
 
                 if isinstance(k, Expr):
                     new_k = k.expand(defs)
-                    if not new_k:
-                        continue
+                    if new_k:
+                        from_exprs[new_k] = new_v
                 else:
-                    new_k = k
-
-                result[new_k] = new_v
-            return result
+                    result[k] = new_v
+            # An expression key overrides a plain key with the same name,
+            # whatever their order in the core file
+            return result | from_exprs
 
         case list() | tuple():
             out: list[Any] = []

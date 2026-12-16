@@ -6,17 +6,20 @@ from typing import Generic
 
 from typing_extensions import TypeAliasType
 
-from .common import ExprOrStr, FrozenModel
+from .common import ExprOrStr, FrozenModel, TextOrExpr
 
 
 class FileAttributes(FrozenModel, Generic[ExprOrStr]):
-    define: Mapping[str, str | int | float | bool] | None = None
+    define: (
+        Mapping[TextOrExpr[ExprOrStr], TextOrExpr[ExprOrStr] | int | float | bool]
+        | None
+    ) = None
     is_include_file: bool = False
-    include_path: str | None = None
-    file_type: str | None = None
-    logical_name: str | None = None
+    include_path: TextOrExpr[ExprOrStr] | None = None
+    file_type: TextOrExpr[ExprOrStr] | None = None
+    logical_name: TextOrExpr[ExprOrStr] | None = None
     tags: tuple[ExprOrStr, ...] = ()
-    copyto: str | None = None
+    copyto: TextOrExpr[ExprOrStr] | None = None
 
 
 FileEntry = TypeAliasType(
@@ -27,8 +30,8 @@ FileEntry = TypeAliasType(
 
 
 class Fileset(FrozenModel, Generic[ExprOrStr]):
-    file_type: str = ""
-    logical_name: str = ""
+    file_type: TextOrExpr[ExprOrStr] | None = None
+    logical_name: TextOrExpr[ExprOrStr] | None = None
     tags: tuple[ExprOrStr, ...] = ()
     files: tuple[FileEntry[ExprOrStr], ...] = ()
     depend: tuple[ExprOrStr, ...] = ()

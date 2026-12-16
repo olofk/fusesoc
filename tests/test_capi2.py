@@ -669,6 +669,89 @@ def test_capi2_get_toplevel():
     assert "toplevel as list" == core.get_toplevel(flags)
 
 
+@pytest.mark.parametrize("flag", [True, False])
+def test_capi2_field_exprs(flag):
+    """Flag expressions are evaluated in single-value and free-form fields"""
+    from fusesoc.capi2.coreparser import Core2Parser
+    from fusesoc.core import Core
+
+    core = Core(Core2Parser(), os.path.join(cores_dir, "field_exprs.core"))
+    flags = {"is_toplevel": True, "tool": "icarus", "flag": flag}
+    # What "flag ? (on)" alone and "flag ? (on)" with "!flag ? (off)" give
+    single = "on" if flag else ""
+    pair = "on" if flag else "off"
+
+    def with_key(name, value):
+        """The entry for a "flag ? (name)" key"""
+        return {name: value} if flag else {}
+
+    assert core.get_files(flags) == [
+        {"name": "a.v", "file_type": pair, "logical_name": pair},
+        {
+            "name": "b.v",
+            "file_type": pair + "_b",
+            "logical_name": pair + "_b",
+            "include_path": pair,
+            "copyto": pair,
+            "define": {"D": pair, **with_key("KEY", 1)},
+        },
+    ]
+
+    generator = core.get_generators(flags)["g"]
+    for field in ["command", "interpreter", "file_input_parameters"]:
+        assert generator[field] == pair
+    assert generator["description"] == "Is this prose (or an expression)?"
+
+    config = {"p": [pair], **with_key("key", 1)}
+    ttptttg = core.get_ttptttg(flags)
+    assert [t["config"] for t in ttptttg] == [
+        {**config, "q": single},
+        *([config] if flag else []),
+    ]
+    assert {t["generator"] for t in ttptttg} == {pair}
+
+    assert core.get_parameters(flags)["param"]["default"] == pair
+    [script] = core.get_scripts("root", flags)["pre_build"]
+    assert script["env"] == {"E": pair, "FILES_ROOT": "root", **with_key("KEY", "1")}
+
+    assert core.get_flow(flags) == pair
+    assert core.get_tool_options(flags) == {
+        "iverilog_options": ["-x" if flag else "-y"],
+        **with_key("key", 1),
+    }
+    assert core.get_flow_options(flags) == {
+        "opt": single,
+        "nested": {"l": [pair], **with_key("key", 1)},
+    }
+
+
+def test_capi2_field_literals(tmp_path):
+    """Options that are not expressions are kept, and an expression key wins"""
+    from fusesoc.capi2.coreparser import Core2Parser
+    from fusesoc.core import Core
+
+    core_file = tmp_path / "literals.core"
+    core_file.write_text(
+        """CAPI=2:
+name: ::literals:0
+targets:
+  default:
+    tools:
+      icarus:
+        args: [a, "", "http://example.com/?a=b"]
+        "flag ? (key)": conditional
+        key: plain
+"""
+    )
+    core = Core(Core2Parser(), core_file)
+    flags = {"is_toplevel": True, "tool": "icarus", "flag": True}
+    args = ["a", "", "http://example.com/?a=b"]
+
+    assert core.get_tool_options(flags) == {"args": args, "key": "conditional"}
+    flags["flag"] = False
+    assert core.get_tool_options(flags) == {"args": args, "key": "plain"}
+
+
 def test_capi2_get_ttptttg():
     from fusesoc.capi2.coreparser import Core2Parser
     from fusesoc.core import Core
