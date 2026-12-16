@@ -1009,3 +1009,27 @@ def test_depend_conflict_with_virtual_conflict():
     assert db._parse_conflicts({"b"}, [Vlnv("!>=::b:1.3")]) == "b"
     with pytest.raises(SyntaxError, match="More than one conflict"):
         db._parse_conflicts({"b"}, [Vlnv("!<::b:1.2"), Vlnv("!>::b:1.3")])
+
+
+def test_solver_cache_distinguishes_vlnv_relations(tmp_path):
+    """Different version relations on the same VLNV must not share a cache entry."""
+    from fusesoc.capi2.coreparser import Core2Parser
+    from fusesoc.core import Core
+    from fusesoc.coremanager import CoreDB
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    db = CoreDB()
+    lib = Library("test", str(tmp_path))
+    for ver in ("0", "0.9", "1.0", "2.0"):
+        core_file = tmp_path / f"foo_{ver}.core"
+        core_file.write_text(f"CAPI=2:\nname: ::foo:{ver}\n")
+        db.add(Core(Core2Parser(), str(core_file), str(tmp_path)), lib)
+
+    assert str(db.find(Vlnv("=::foo:1.0")).name) == "::foo:1.0"
+    assert str(db.find(Vlnv("<::foo:1.0")).name) == "::foo:0.9"
+    assert str(db.find(Vlnv(">::foo:1.0")).name) == "::foo:2.0"
+
+    # Unversioned (>=0) vs exact :0 (==0) must also not collide in the cache
+    assert str(db.find(Vlnv("::foo")).name) == "::foo:2.0"
+    assert str(db.find(Vlnv("::foo:0")).name) == "::foo:0"
