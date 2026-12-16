@@ -2,12 +2,12 @@
 # SPDX-FileCopyrightText: FuseSoC contributors
 
 from collections.abc import Mapping
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
-from typing_extensions import Self
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from typing_extensions import Self, TypeAliasType
 
-from ..exprs import Expr
+from ..exprs import Expr, expr_or_literal
 
 
 class FrozenModel(BaseModel):
@@ -33,6 +33,17 @@ class FrozenModel(BaseModel):
 
 
 ExprOrStr = TypeVar("ExprOrStr", str, Expr)
+
+# A string that may be a flag expression, in a field that can hold any text
+TextOrExpr = Annotated[ExprOrStr, AfterValidator(expr_or_literal)]
+
+# A JSON value whose strings and keys may hold flag expressions. Used for free-form
+# mappings such as tool options, flow options and generator parameters.
+ExprJson = TypeAliasType(
+    "ExprJson",
+    "TextOrExpr[ExprOrStr] | int | float | bool | None | list[ExprJson[ExprOrStr]] | dict[TextOrExpr[ExprOrStr], ExprJson[ExprOrStr]]",
+    type_params=(ExprOrStr,),
+)
 
 
 APPEND_SUFFIX = "_append"
@@ -65,13 +76,13 @@ class License(FrozenModel):
     text: str
 
 
-class Generator(FrozenModel):
+class Generator(FrozenModel, Generic[ExprOrStr]):
     """Definition of a generator that other cores can invoke."""
 
-    command: str
-    interpreter: str | None = None
+    command: TextOrExpr[ExprOrStr]
+    interpreter: TextOrExpr[ExprOrStr] | None = None
     cache_type: Literal["none", "input", "generator"] | None = None
-    file_input_parameters: str | None = None
+    file_input_parameters: TextOrExpr[ExprOrStr] | None = None
     description: str | None = None
     usage: str | None = None
 
@@ -79,12 +90,14 @@ class Generator(FrozenModel):
 class Parameter(FrozenModel, Generic[ExprOrStr]):
     datatype: Literal["bool", "file", "int", "real", "str"]
     paramtype: ExprOrStr
-    default: bool | str | int | float | None = None
+    default: bool | TextOrExpr[ExprOrStr] | int | float | None = None
     description: str | None = None
     scope: str | None = None  # backwards-compat, unused
 
 
 class Script(FrozenModel, Generic[ExprOrStr]):
-    env: Mapping[str, str] = Field(default_factory=dict)
+    env: Mapping[TextOrExpr[ExprOrStr], TextOrExpr[ExprOrStr]] = Field(
+        default_factory=dict
+    )
     cmd: tuple[ExprOrStr, ...] = ()
     filesets: tuple[ExprOrStr, ...] = ()

@@ -27,8 +27,10 @@ class Core(FrozenModel, Generic[ExprOrStr]):
     description: str = ""
     license: str | License | None = None
     filesets: Mapping[ExprOrStr, Fileset[ExprOrStr]] = Field(default_factory=dict)
-    generate: Mapping[ExprOrStr, GenerateInstance] = Field(default_factory=dict)
-    generators: Mapping[ExprOrStr, Generator] = Field(default_factory=dict)
+    generate: Mapping[ExprOrStr, GenerateInstance[ExprOrStr]] = Field(
+        default_factory=dict
+    )
+    generators: Mapping[ExprOrStr, Generator[ExprOrStr]] = Field(default_factory=dict)
     parameters: Mapping[ExprOrStr, Parameter[ExprOrStr]] = Field(default_factory=dict)
     provider: Provider | None = None
     scripts: Mapping[ExprOrStr, Script[ExprOrStr]] = Field(default_factory=dict)

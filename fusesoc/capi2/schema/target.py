@@ -4,17 +4,19 @@
 from collections.abc import Mapping
 from typing import Any, Generic, Literal
 
-from pydantic import Field, JsonValue, model_validator
+from pydantic import Field, model_validator
 
 from ..flags import Flags
-from .common import ExprOrStr, FrozenModel
+from .common import ExprJson, ExprOrStr, FrozenModel, TextOrExpr
 
 
-class GenerateInstance(FrozenModel):
+class GenerateInstance(FrozenModel, Generic[ExprOrStr]):
     """An instance of a generator invoked by a target."""
 
-    generator: str
-    parameters: Mapping[str, JsonValue] = Field(default_factory=dict)
+    generator: TextOrExpr[ExprOrStr]
+    parameters: Mapping[TextOrExpr[ExprOrStr], ExprJson[ExprOrStr]] = Field(
+        default_factory=dict
+    )
     position: Literal["first", "prepend", "append", "last"] | None = None
 
 
@@ -33,9 +35,13 @@ class Vpi(FrozenModel, Generic[ExprOrStr]):
 class Target(FrozenModel, Generic[ExprOrStr]):
     default_tool: str | None = None
     description: str = ""
-    flow: str | None = None
-    flow_options: Mapping[str, JsonValue] = Field(default_factory=dict)
-    tools: Mapping[ExprOrStr, Mapping[str, JsonValue]] = Field(default_factory=dict)
+    flow: TextOrExpr[ExprOrStr] | None = None
+    flow_options: Mapping[TextOrExpr[ExprOrStr], ExprJson[ExprOrStr]] = Field(
+        default_factory=dict
+    )
+    tools: Mapping[ExprOrStr, Mapping[TextOrExpr[ExprOrStr], ExprJson[ExprOrStr]]] = (
+        Field(default_factory=dict)
+    )
     flags: Flags = Field(default_factory=dict)
     hooks: Hooks[ExprOrStr] = Field(default_factory=Hooks)
     toplevel: tuple[ExprOrStr, ...] = ()
@@ -43,7 +49,9 @@ class Target(FrozenModel, Generic[ExprOrStr]):
     filters: tuple[ExprOrStr, ...] = ()
     parameters: tuple[ExprOrStr, ...] = ()
     vpi: tuple[ExprOrStr, ...] = ()
-    generate: tuple[ExprOrStr | Mapping[str, JsonValue], ...] = ()
+    generate: tuple[
+        ExprOrStr | Mapping[TextOrExpr[ExprOrStr], ExprJson[ExprOrStr]], ...
+    ] = ()
 
     @model_validator(mode="before")
     @staticmethod

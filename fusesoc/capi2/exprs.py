@@ -30,6 +30,7 @@ containing each word that matched.
 
 """
 
+import logging
 from functools import lru_cache
 from typing import Any, Sequence
 
@@ -49,6 +50,8 @@ from pyparsing import (
 )
 
 from .flags import FlagDefs
+
+logger = logging.getLogger(__name__)
 
 
 def _cond_parse_action(tokens: ParseResults):
@@ -220,3 +223,20 @@ class Expr(str):
             cls,
             core_schema.str_schema(),
         )
+
+
+def expr_or_literal(value: str) -> str:
+    """Return an Expr that is not a valid conditional as a plain string.
+
+    This is for fields that can hold any text, such as a URL with a "?" or an
+    empty tool argument. A plain string is left alone when exprs are expanded.
+    """
+    if not isinstance(value, Expr):
+        return value
+    if "?" in value:
+        try:
+            parse(value)
+            return value
+        except ValueError as err:
+            logger.warning(f"{err} It is used as it is written.")
+    return str(value)
