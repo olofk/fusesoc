@@ -813,6 +813,41 @@ def test_find_cores_skips_unreadable_version(tmp_path, version, refused):
         assert "the solver cannot read version" in cm.parse_errors[0][1]
 
 
+# The solver reads the parts joined with '_', so a '.' next to a ':' is read
+@pytest.mark.parametrize(
+    "name, refused",
+    [
+        ("::abcdefghijklmnopqrstuvwxyz.:1.0", True),
+        ("::.abc:1.0", True),
+        ("a:b:c..d:1.0", True),
+        ("a..b:c:d:1.0", True),
+        ("a.:b:c:1.0", False),
+        ("a:b:.c:1.0", False),
+        ("::x-.y:1.0", False),
+    ],
+)
+def test_find_cores_skips_unreadable_name(tmp_path, name, refused):
+    """A library core whose name the solver cannot read is skipped. The
+    solver used to hang on it in every solve, as its parser backtracks
+    exponentially over a long core name, or crash on a short one.
+    """
+    from fusesoc.config import Config
+    from fusesoc.coremanager import CoreManager
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    (tmp_path / "base.core").write_text(f"CAPI=2:\nname: {name}\n")
+    (tmp_path / "good.core").write_text("CAPI=2:\nname: ::good:0\n")
+
+    cm = CoreManager(Config())
+    cm.add_library(Library("names", str(tmp_path)), [])
+
+    assert [str(c.name) for c in cm.db.solve(Vlnv("::good:0"), {})] == ["::good:0"]
+    assert len(cm.parse_errors) == refused
+    if refused:
+        assert "the solver cannot read core name" in cm.parse_errors[0][1]
+
+
 @pytest.mark.parametrize("bad_first", [True, False], ids=["bad_first", "bad_second"])
 def test_solve_skips_core_with_unreadable_depends(tmp_path, bad_first, caplog):
     """

@@ -41,6 +41,9 @@ class DependencyError(Exception):
 # backtracks exponentially over the core's name and version before it fails,
 # which hangs or crashes every solve (issue #716)
 _SOLVER_VERSION_RE = re.compile(r"\d\w*(?:\.\w+)*", re.ASCII)
+# The package names the solver reads: letters, digits and '_' with single
+# dots between them. Its parser backtracks the same way on another name
+_SOLVER_NAME_RE = re.compile(r"\w+(?:\.\w+)*", re.ASCII)
 
 
 class CoreDB:
@@ -537,6 +540,15 @@ class CoreManager:
                                 "and has letters, digits and '_' between single "
                                 "dots. Write a pre-release as 1.0.0a1, 1.0.0b1 "
                                 "or 1.0.0rc1"
+                            )
+                        # The solver reads the parts joined with '_'
+                        package_name = self.db._package_name(vlnv)
+                        if not _SOLVER_NAME_RE.fullmatch(package_name):
+                            raise SyntaxError(
+                                f"{vlnv}: the solver cannot read core name "
+                                f"'{vlnv.vln_str()}' as package '{package_name}'. "
+                                "Use '.' only between two letters, digits, '_' "
+                                "or '-'"
                             )
                         found_cores.append(core)
                     except SyntaxError as e:
