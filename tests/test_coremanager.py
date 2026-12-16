@@ -776,6 +776,43 @@ def test_find_cores_records_parse_errors(tmp_path):
     assert "must be array" in msg
 
 
+@pytest.mark.parametrize(
+    "version, refused",
+    [
+        ("3.2.0-dev", True),
+        ("1.0.0-rc1-r1", True),
+        ("v1.0", True),
+        ("1..0", True),
+        ("1.0.", True),
+        ("3.2.0.dev", False),
+        ("1.0.0rc1-r2", False),
+        ("1.0_beta", False),
+    ],
+)
+def test_find_cores_skips_unreadable_version(tmp_path, version, refused):
+    """A library core whose version the solver cannot read is skipped, so it
+    no longer hangs or crashes every solve. A short name keeps the solve
+    without the fix from backtracking for minutes.
+
+    Regression test for https://github.com/olofk/fusesoc/issues/716.
+    """
+    from fusesoc.config import Config
+    from fusesoc.coremanager import CoreManager
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    (tmp_path / "base.core").write_text(f"CAPI=2:\nname: ::x:{version}\n")
+    (tmp_path / "good.core").write_text("CAPI=2:\nname: ::good:0\n")
+
+    cm = CoreManager(Config())
+    cm.add_library(Library("versions", str(tmp_path)), [])
+
+    assert [str(c.name) for c in cm.db.solve(Vlnv("::good:0"), {})] == ["::good:0"]
+    assert len(cm.parse_errors) == refused
+    if refused:
+        assert "the solver cannot read version" in cm.parse_errors[0][1]
+
+
 @pytest.mark.parametrize("bad_first", [True, False], ids=["bad_first", "bad_second"])
 def test_solve_skips_core_with_unreadable_depends(tmp_path, bad_first, caplog):
     """

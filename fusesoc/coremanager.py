@@ -5,6 +5,7 @@
 import logging
 import os
 import pathlib
+import re
 from itertools import chain
 from types import MappingProxyType
 from typing import Iterable, Mapping
@@ -33,6 +34,13 @@ class DependencyError(Exception):
 
     def __str__(self):
         return repr(self.value)
+
+
+# The versions the solver reads: a digit, then letters, digits and '_' with
+# single dots between them. On another version of a core its parser
+# backtracks exponentially over the core's name and version before it fails,
+# which hangs or crashes every solve (issue #716)
+_SOLVER_VERSION_RE = re.compile(r"\d\w*(?:\.\w+)*", re.ASCII)
 
 
 class CoreDB:
@@ -521,6 +529,15 @@ class CoreManager:
                             core_file=core_file,
                             cache_root=self.config.cache_root,
                         )
+                        vlnv = core.name  # type: ignore[attr-defined, ty:unresolved-attribute]
+                        if not _SOLVER_VERSION_RE.fullmatch(vlnv.version):
+                            raise SyntaxError(
+                                f"{vlnv}: the solver cannot read version "
+                                f"'{vlnv.version}'. A version starts with a number "
+                                "and has letters, digits and '_' between single "
+                                "dots. Write a pre-release as 1.0.0a1, 1.0.0b1 "
+                                "or 1.0.0rc1"
+                            )
                         found_cores.append(core)
                     except SyntaxError as e:
                         w = "Parse error. Ignoring file " + core_file + ": " + e.msg
