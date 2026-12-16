@@ -16,3 +16,6 @@ targets:
       - fs1
     toplevel:
       - top
+    tools:
+      icarus:
+        iverilog_options: [-DTOP]

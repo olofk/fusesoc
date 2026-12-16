@@ -154,6 +154,31 @@ def test_tool_or_flow():
     assert edam == ref_edam
 
 
+def test_dependency_tool_options():
+    from pathlib import Path
+
+    from fusesoc.config import Config
+    from fusesoc.coremanager import CoreManager
+    from fusesoc.edalizer import Edalizer
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    cm = CoreManager(Config())
+    cores_dir = Path(__file__).parent / "capi2_cores" / "dependencies"
+    cm.add_library(Library("dependencies", str(cores_dir)), [])
+
+    edam = Edalizer(
+        toplevel=Vlnv("::dependencies-top"),
+        flags={"tool": "icarus"},
+        core_manager=cm,
+        work_root=".",
+    ).run()
+
+    assert edam["tool_options"] == {
+        "icarus": {"iverilog_options": ["-DDEPENDENCY", "-DTOP"]}
+    }
+
+
 def test_generators():
     import shutil
     import tempfile
