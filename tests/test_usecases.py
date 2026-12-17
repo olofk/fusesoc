@@ -133,6 +133,27 @@ targets:
     assert captured.out == "Running generator\n"
 
 
+def test_gen_show_without_description_and_usage(capsys):
+    """
+    `description` and `usage` are optional in a generator. `fusesoc gen show`
+    must not fail when they are missing.
+    """
+    with open("test-generator.core", "w") as generator_core:
+        generator_core.write(
+            """\
+CAPI=2:
+name: ::test-generator:0.1.0
+generators:
+  bare-generator:
+    command: gen.py
+            """
+        )
+    _fusesoc("--cores-root", ".", "gen", "show", "bare-generator")
+    output = capsys.readouterr().out
+    assert "Generator   : bare-generator" in output
+    assert "Description : <No description>" in output
+
+
 # region Test fixtures and helper functions
 @pytest.fixture(autouse=True)  # this fixture will be used by all tests implicitly
 def run_in_temporary_directory(request):

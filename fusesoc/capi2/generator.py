@@ -8,6 +8,9 @@ from fusesoc import utils
 
 
 class Generator:
+    # Description of the generated core. Subclasses set it to have write()
+    # add it to the core file, where e.g. `fusesoc core list` shows it.
+    description: str | None = None
     filesets: dict = {}
     parameters: dict = {}
     targets: dict = {}
@@ -56,4 +59,6 @@ class Generator:
             "parameters": self.parameters,
             "targets": self.targets,
         }
+        if self.description:
+            coredata["description"] = self.description
         return utils.yaml_fwrite(self.core_file, coredata, "CAPI=2:")
