@@ -224,6 +224,10 @@ The most common keys are:
 * ``description`` (optional): A description of the target.
 * ``toplevel`` (optional): The name of the design toplevel.
   (For advanced scenarios it is possible to specify a list of multiple toplevels instead of just a single one.)
+* ``system_name`` (optional): A base name for project files and other outputs that the selected tool names after the system.
+  Use letters, digits, underscores, dots, or hyphens, starting with a letter, digit, or underscore.
+  This does not change the build directory or HDL toplevel.
+  An explicit ``--system-name`` overrides this setting; by default FuseSoC uses the sanitized core name and version.
 * ``default_tool`` (optional): The default tool to be used to build the target.
   The tool can also be set or overridden through a FuseSoC command-line argument.
 * ``tools`` (optional): Tool-specific settings, grouped by tool name.

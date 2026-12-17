@@ -16,11 +16,13 @@ command with its parameters, just as it would be called on the commandline, e.g.
 import os
 import sys
 import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
 from fusesoc.main import main
+from fusesoc.utils import yaml_fread
 
 
 @pytest.mark.network
@@ -131,6 +133,51 @@ targets:
     captured = capfd.readouterr()
     assert "Found cached output for ::test-user-call-generator:0.1.0" not in caplog.text
     assert captured.out == "Running generator\n"
+
+
+@pytest.mark.parametrize(
+    ("target", "override", "expected"),
+    [
+        ("default", None, "target-name_1.0.0"),
+        ("sim", None, "named-simulation"),
+        ("sim", "cli-override", "cli-override"),
+        ("default", "cli-override", "cli-override"),
+    ],
+)
+def test_target_system_name(target, override, expected):
+    Path("target-name.core").write_text(
+        """\
+CAPI=2:
+name: ::target-name:1.0.0
+filesets:
+  rtl:
+    files: [top.v]
+    file_type: verilogSource
+targets:
+  default:
+    default_tool: icarus
+    filesets: [rtl]
+    toplevel: top
+  sim:
+    default_tool: icarus
+    filesets: [rtl]
+    toplevel: top
+    system_name: named-simulation
+"""
+    )
+    Path("top.v").write_text("module top; endmodule\n")
+    args = ["--system-name", override] if override else []
+    _fusesoc(
+        "--cores-root=.", "run", "--setup", "--target", target, *args, "target-name"
+    )
+
+    # The system name affects generated tool outputs, not the work directory,
+    # the EDAM filename, or the HDL top-level name.
+    work_root = Path("build") / "target-name_1.0.0" / f"{target}-icarus"
+    edam = yaml_fread(work_root / "target-name_1.0.0.eda.yml")
+    assert edam["name"] == expected
+    assert edam["toplevel"] == "top"
+    assert (work_root / f"{expected}.scr").is_file()
 
 
 # region Test fixtures and helper functions
