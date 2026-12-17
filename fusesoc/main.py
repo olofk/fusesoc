@@ -296,8 +296,8 @@ Usage       :
 {}""".format(
                         core,
                         generator_name,
-                        generator_data["description"] or "<No description>",
-                        generator_data["usage"] or "",
+                        generator_data.get("description") or "<No description>",
+                        generator_data.get("usage") or "",
                     )
                 )
 

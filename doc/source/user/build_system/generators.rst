@@ -54,6 +54,8 @@ Example yaml configuration file:
 
 The above example is for a generator that creates verilog code for a wishbone interconnect.
 
+Generators written in Python can subclass ``fusesoc.capi2.generator.Generator``, which reads the yaml file and writes the output core file. Set the ``description`` attribute in the subclass to add a description to the generated core.
+
 Registering a generator
 -----------------------
 
@@ -70,6 +72,8 @@ command               The command to run (relative to the core root) to invoke t
 interpreter           If the command requires an interpreter (e.g. python or perl), this will be used called, with the string specified in `command` as the first argument, and the yaml file as the second argument.
 cache_type            If the result of the generator should be considered cacheable. Legal values are `none`, `input` or `generator`.
 file_input_parameters All parameters that are file inputs to the generator. This option can be used when `cache_type` is set to `input` if fusesoc should track if these files change.
+description           Optional short description of the generator, as shown with `fusesoc gen list`.
+usage                 Optional longer description of how to use the generator, including which parameters it uses, as shown with `fusesoc gen show`.
 ===================== ===========
 
 Example generator section from a CAPI2 core file
@@ -80,6 +84,10 @@ Example generator section from a CAPI2 core file
       wb_intercon_gen:
         interpreter: python
         command: sw/wb_intercon_gen
+        description: Wishbone interconnect generator
+        usage: |
+          Creates a Wishbone interconnect. Set the masters and slaves
+          parameters to the interfaces to connect.
 
 The above snippet will register a generator with the name wb_intercon_gen. This name will be used by cores that wish to invoke the generator. When the generator is invoked it will run `python /path/to/core/sw/wb_intercon_gen` from the sw subdirectory of the core where the generators section is defined.
 
