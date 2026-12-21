@@ -246,6 +246,39 @@ def test_override(caplog):
     assert core.core_root.endswith("2")
 
 
+def test_override_equal_version(caplog):
+    import logging
+    import os
+
+    from fusesoc.config import Config
+    from fusesoc.coremanager import CoreManager
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    # ::equal:1.0 in library 1 and ::equal:1.0.0 in library 2 are the same
+    # version to the solver, so the latter replaces the former
+    core_base_dir = os.path.join(os.path.dirname(__file__), "capi2_cores", "override")
+    cm = CoreManager(Config())
+    cm.add_library(Library("1", os.path.join(core_base_dir, "1")), [])
+    with caplog.at_level(logging.WARNING):
+        cm.add_library(Library("2", os.path.join(core_base_dir, "2")), [])
+    assert "Replacing ::equal:1.0 in" in caplog.text
+
+    assert [name for name in cm.get_cores() if name.startswith("::equal:")] == [
+        "::equal:1.0.0"
+    ]
+    for name in ["::equal:1.0", "::equal:1.0.0"]:
+        core = cm.get_core(Vlnv(name))
+        assert str(core.name) == "::equal:1.0.0"
+        assert core.core_root.endswith("2")
+
+    # A mapping core is found by an equal version too
+    with pytest.raises(RuntimeError, match="wasn't found"):
+        cm.db.mapping_set(["::equal:1.0-dev"])
+    cm.db.mapping_set(["::equal:1.0"])
+    assert dict(cm.db._mapping) == {"::x": "::basic"}
+
+
 def test_virtual():
     import os
     import tempfile

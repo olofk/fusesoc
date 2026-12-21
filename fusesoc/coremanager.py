@@ -10,6 +10,7 @@ from itertools import chain
 from types import MappingProxyType
 from typing import Iterable, Mapping
 
+from okonomiyaki.errors import InvalidEnpkgVersion
 from okonomiyaki.versions import EnpkgVersion
 from simplesat.constraints import PrettyPackageStringParser, Requirement
 from simplesat.dependency_solver import DependencySolver
@@ -51,6 +52,8 @@ class CoreDB:
 
     def __init__(self):
         self._cores = {}
+        # The key in _cores of each (vendor:library:name, solver version)
+        self._names_by_version = {}
         self._solver_cache = {}
         self._lockfile = LockFile()
 
@@ -61,6 +64,14 @@ class CoreDB:
 
     def _package_version(self, vlnv):
         return f"{vlnv.version}-{vlnv.revision}"
+
+    def _version_key(self, vlnv):
+        """The key in _names_by_version. The solver reads versions such as
+        1.0 and 1.0.0 as equal, so they give the same key."""
+        return (
+            vlnv.vln_str(),
+            EnpkgVersion.from_string(self._package_version(vlnv)),
+        )
 
     def _parse_depend(self, depends):
         deps = []
@@ -121,11 +132,20 @@ class CoreDB:
 
         name = str(core.name)
         logger.debug("Adding core " + name)
-        if name in self._cores:
-            _s = "Replacing {} in {} with the version found in {}"
-            logger.warning(
-                _s.format(name, self._cores[name]["core"].core_root, core.core_root)
-            )
+        # The solver reads versions such as 1.0 and 1.0.0 as equal and would
+        # pick either core, so a core replaces one whose version it reads as
+        # equal, not only one with the same name
+        version_key = self._version_key(core.name)
+        old_name = self._names_by_version.get(version_key)
+        if old_name is not None:
+            old_root = self._cores.pop(old_name)["core"].core_root
+            if old_name == name:
+                _s = "Replacing {} in {} with the version found in {}"
+                logger.warning(_s.format(name, old_root, core.core_root))
+            else:
+                _s = "Replacing {} in {} with {}, an equal version, found in {}"
+                logger.warning(_s.format(old_name, old_root, name, core.core_root))
+        self._names_by_version[version_key] = name
         self._cores[name] = {"core": core, "library": library}
 
     def find(self, vlnv=None):
@@ -217,7 +237,13 @@ class CoreDB:
 
         mappings: dict[str, str] = {}
         for mapping_vlnv in mapping_vlnvs:
-            new_mapping_name = str(Vlnv(mapping_vlnv))
+            try:
+                new_mapping_name = self._names_by_version.get(
+                    self._version_key(Vlnv(mapping_vlnv))
+                )
+            except InvalidEnpkgVersion:
+                # No library core has a version the solver cannot read
+                new_mapping_name = None
             new_mapping_core = self._cores.get(new_mapping_name)
             if not new_mapping_core:
                 raise RuntimeError(
