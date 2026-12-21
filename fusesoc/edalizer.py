@@ -377,6 +377,10 @@ class Edalizer:
                 try:
                     param_groups[_paramtype].add_argument(
                         "--" + name,
+                        # Keep the parameter name as dest: argparse would
+                        # turn dashes into underscores and break the lookup
+                        # in edam["parameters"].
+                        dest=name,
                         help=_description,
                         default=default,
                         **typedict[param["datatype"]],

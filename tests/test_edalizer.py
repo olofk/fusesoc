@@ -699,3 +699,51 @@ def test_edalizer_parse_args_for_parameters(
     assert edalizer.activated_flow_options == {}
     assert edalizer.edam["flow_options"] == {}
     assert edalizer.edam["parameters"][name]["default"] == expected
+
+
+@pytest.mark.parametrize(
+    "backendargs,expected",
+    (
+        ([], "default"),
+        (["--foo-bar=value"], "value"),
+    ),
+)
+def test_edalizer_parse_args_for_dashed_parameter(
+    backendargs: list[str], expected: str
+) -> None:
+    """A parameter name with a dash maps back to that name, not argparse's dest."""
+    from edalize.flows.edaflow import Edaflow
+
+    from fusesoc.edalizer import Edalizer
+
+    name = "foo-bar"
+
+    class MyFlow(Edaflow):
+        argtypes = ["vlogdefine"]
+
+        FLOW_OPTIONS = {}
+
+    edalizer = Edalizer(
+        toplevel=None,
+        flags=None,
+        work_root=None,
+        core_manager=None,
+    )
+
+    edalizer.edam = {
+        "name": "flow",
+        "flow_options": {},
+        "parameters": {
+            name: {
+                "datatype": "str",
+                "paramtype": "vlogdefine",
+                "default": "default",
+            },
+        },
+    }
+
+    edalizer.parse_args(MyFlow, backendargs)
+
+    assert edalizer.edam["parameters"] == {
+        name: {"datatype": "str", "paramtype": "vlogdefine", "default": expected}
+    }
