@@ -72,6 +72,8 @@ If several cores with the same VLNV identifier are encountered the latter will
 replace the former. This can be used to override cores in a library with an
 alternative core in another library by specifying them in a library that will be
 parsed later, either temporarily by adding ``--cores-root`` to the command-line,
-or permanently by adding the other library at the end of fusesoc.conf
+or permanently by adding the other library at the end of fusesoc.conf.
+Versions that differ only in trailing ``.0`` parts, such as ``1.0`` and
+``1.0.0``, count as the same version here.
 
 If FuseSoC encounters a file called `FUSESOC_IGNORE` in a directory, this directory and all subdirectories will be ignored.
