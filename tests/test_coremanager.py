@@ -279,6 +279,102 @@ def test_override_equal_version(caplog):
     assert dict(cm.db._mapping) == {"::x": "::basic"}
 
 
+@pytest.mark.parametrize(
+    "dependency, expected",
+    [
+        ("::x", "::x:2022.02"),
+        (">=::x:2020.05", "::x:2022.02"),
+        ("<::x:2022.01", "::x:2021.10"),
+        ("=::x:2022.01", "::x:2022.01"),
+        ("=::x:2022.1", "::x:2022.01"),
+        ("^::x:2020.05", "::x:2020.11"),
+        ("~::x:2022.01", "::x:2022.01"),
+    ],
+)
+def test_solve_leading_zeros(tmp_path, dependency, expected):
+    """A version with leading zeros is ordered by its numbers.
+
+    Regression test for https://github.com/olofk/fusesoc/issues/565.
+    """
+    from fusesoc.config import Config
+    from fusesoc.coremanager import CoreManager
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    for version in ["2020.05", "2020.11", "2021.10", "2022.01", "2022.02"]:
+        (tmp_path / f"{version}.core").write_text(f"CAPI=2:\nname: ::x:{version}\n")
+    (tmp_path / "top.core").write_text(
+        "CAPI=2:\n"
+        "name: ::top:0\n"
+        "filesets:\n"
+        f"  rtl: {{depend: ['{dependency}']}}\n"
+        "targets:\n"
+        "  default: {filesets: [rtl]}\n"
+    )
+
+    cm = CoreManager(Config())
+    cm.add_library(Library("versions", str(tmp_path)), [])
+
+    deps = cm.get_depends(Vlnv("::top:0"), {})
+    assert [str(c.name) for c in deps] == [expected, "::top:0"]
+
+
+@pytest.mark.parametrize(
+    "versions, dependency, expected",
+    [
+        (["2022.02a", "2022.10a"], "<::x:2022.11", "2022.10a"),
+        (["2022.02a", "2022.10a"], ">=::x:2020.01a", "2022.10a"),
+        (["1.0.0_r09", "1.0.0_r10"], "<=::x:1.0.0", "1.0.0_r10"),
+        (["2022.02_beta"], "<::x:2022.10_beta", "2022.02_beta"),
+        # They are below every version without such a suffix
+        (["2025.06", "2025.06a"], ">=::x:2025.04", "2025.06"),
+        (["2025.04", "2025.06a"], "::x", "2025.04"),
+        (["2025.04", "2025.06a"], "=::x:2025.06a", "2025.06a"),
+    ],
+)
+def test_solve_leading_zeros_with_suffix(tmp_path, versions, dependency, expected):
+    """The solver compares versions with these suffixes as text, so they need
+    their leading zeros."""
+    from fusesoc.config import Config
+    from fusesoc.coremanager import CoreManager
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    for version in versions:
+        (tmp_path / f"{version}.core").write_text(f"CAPI=2:\nname: ::x:{version}\n")
+
+    cm = CoreManager(Config())
+    cm.add_library(Library("versions", str(tmp_path)), [])
+
+    assert cm.db.find(Vlnv(dependency)).name.version == expected
+
+
+def test_override_leading_zeros(tmp_path, caplog):
+    """Versions that differ only in leading zeros are the same version, so a
+    core replaces the other and is found by both."""
+    from fusesoc.config import Config
+    from fusesoc.coremanager import CoreManager
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    cm = CoreManager(Config())
+    for library, version in [("1", "2022.2"), ("2", "2022.02")]:
+        library_dir = tmp_path / library
+        library_dir.mkdir()
+        (library_dir / "x.core").write_text(
+            f"CAPI=2:\nname: ::x:{version}\nmapping: {{'::y': '::z'}}\n"
+        )
+        cm.add_library(Library(library, str(library_dir)), [])
+    assert "Replacing ::x:2022.2 in" in caplog.text
+
+    assert list(cm.get_cores()) == ["::x:2022.02"]
+    for name in ["::x:2022.2", "::x:2022.02"]:
+        assert str(cm.get_core(Vlnv(name)).name) == "::x:2022.02"
+
+    cm.db.mapping_set(["::x:2022.2"])
+    assert dict(cm.db._mapping) == {"::y": "::z"}
+
+
 def test_virtual():
     import os
     import tempfile

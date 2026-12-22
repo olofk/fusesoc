@@ -74,6 +74,8 @@ alternative core in another library by specifying them in a library that will be
 parsed later, either temporarily by adding ``--cores-root`` to the command-line,
 or permanently by adding the other library at the end of fusesoc.conf.
 Versions that differ only in trailing ``.0`` parts, such as ``1.0`` and
-``1.0.0``, count as the same version here.
+``1.0.0``, or in leading zeros, such as ``2022.2`` and ``2022.02``, count as the
+same version here. Leading zeros do count in versions with some suffixes, see
+:ref:`ug_build_system_dependencies_version_constraints`.
 
 If FuseSoC encounters a file called `FUSESOC_IGNORE` in a directory, this directory and all subdirectories will be ignored.

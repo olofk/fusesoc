@@ -89,6 +89,8 @@ More specifically, the following sections specified in the ``default`` target of
 Notably *not* included are the ``tools``, ``toplevel``, ``description``, and ``default_tool`` sections of the ``default`` target.
 Also, no target other than ``default`` is considered when including a dependency.
 
+.. _ug_build_system_dependencies_version_constraints:
+
 Version constraints
 -------------------
 
@@ -133,6 +135,11 @@ Notes:
 * If no version number is given any version is accepted, i.e. ``>= 0.0.0``.
 * A ``^`` or ``~`` range excludes the pre-releases of its upper bound:
   ``^fusesoc:examples:blinky:1.2`` does not match 2.0.0rc1.
+* Leading zeros in a version do not count: 2022.02 is the same version as 2022.2, and lower than 2022.10.
+* A version with a suffix other than a pre-release (``a1``, ``b1``, ``rc1``), ``.post1`` or ``.dev1``, such as 2022.02a or 2022.02_beta, is lower than every version without one.
+  For example, 2022.02a does not match ``>=fusesoc:examples:blinky:2022.01``, or a dependency without a version number.
+  Use ``=`` to depend on such a version.
+  Leading zeros do count in these versions.
 
 Caret requirements
 ~~~~~~~~~~~~~~~~~~

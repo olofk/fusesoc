@@ -63,7 +63,7 @@ class CoreDB:
         return _name.replace("-", "__")
 
     def _package_version(self, vlnv):
-        return f"{vlnv.version}-{vlnv.revision}"
+        return vlnv.solver_version()
 
     def _version_key(self, vlnv):
         """The key in _names_by_version. The solver reads versions such as
@@ -376,10 +376,9 @@ class CoreDB:
 
             # Build a "pretty" package string in a format expected by
             # PrettyPackageStringParser()
-            package_str = "{} {}-{}".format(
+            package_str = "{} {}".format(
                 self._package_name(core.name),
-                core.name.version,
-                core.name.revision,
+                self._package_version(core.name),
             )
 
             _virtuals = core.get_virtuals(_flags)
