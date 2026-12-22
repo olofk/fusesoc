@@ -124,6 +124,9 @@ def test_vlnv_rejects_illegal_chars(bad_name):
         ("^::x:1.0.0.post1", "::x:1.0.0.post1", "::x:2.0.0.dev0"),
         ("~::x:1.2.dev3", "::x:1.2.dev3", "::x:1.3.dev0"),
         ("^::x:0.2a1.dev2", "::x:0.2a1.dev2", "::x:0.3.dev0"),
+        # Leading zeros do not count: 01.2 is 1.2 and 2022.02 is 2022.2
+        ("^::x:01.2", "::x:01.2", "::x:2.0.dev0"),
+        ("~::x:2022.02", "::x:2022.02", "::x:2022.3.dev0"),
     ],
 )
 def test_vlnv_range(dependency, lower, upper):
@@ -138,10 +141,8 @@ def test_vlnv_range_needs_numbers(dependency):
         Vlnv(dependency)
 
 
-# Versions the solver orders below every release, or below 1.1 for 1.01
-@pytest.mark.parametrize(
-    "dependency", ["^::x:1.0.0alpha1", "~::x:1.2RC1", "^::x:01.2", "^::x:1.01"]
-)
+# Versions the solver orders below every release
+@pytest.mark.parametrize("dependency", ["^::x:1.0.0alpha1", "~::x:1.2RC1"])
 def test_vlnv_range_refuses_low_sorting_versions(dependency):
     with pytest.raises(SyntaxError, match="would include older versions"):
         Vlnv(dependency)
@@ -180,6 +181,37 @@ def test_vlnv_conflict(dependency, relation, version):
     vlnv = Vlnv(dependency)
     assert vlnv.conflict
     assert (vlnv.relation, vlnv.vln_str(), vlnv.version) == (relation, "::x", version)
+
+
+@pytest.mark.parametrize(
+    "version, solver_version",
+    [
+        ("2022.02", "2022.2-0"),
+        ("2022.02-r1", "2022.2-1"),
+        ("01.002.0003", "1.2.3-0"),
+        ("1.0rc01", "1.0rc1-0"),
+        # Zeros that are the number, or inside or at the end of one, stay
+        ("0", "0-0"),
+        ("1.00", "1.0-0"),
+        ("10.100.2005", "10.100.2005-0"),
+        # The solver compares these as text, where 02a is below 10a
+        ("2022.02a", "2022.02a-0"),
+        ("1.0.0_r09-r1", "1.0.0_r09-1"),
+        ("1.0.0-rc01", "1.0.0-rc01-0"),
+    ],
+)
+def test_vlnv_solver_version(version, solver_version):
+    vlnv = Vlnv(f"::x:{version}")
+    assert vlnv.solver_version() == solver_version
+    # The name keeps the version as written
+    assert str(vlnv) == f"::x:{version}"
+
+
+def test_compare_relation_leading_zeros():
+    version_2022_02 = Vlnv("::x:2022.02")
+    assert compare_relation(version_2022_02, ">", Vlnv("::x:2021.10"))
+    assert compare_relation(version_2022_02, "<", Vlnv("::x:2022.10"))
+    assert compare_relation(version_2022_02, "==", Vlnv("::x:2022.2"))
 
 
 def test_vlvn_compare_relation():

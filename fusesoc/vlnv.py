@@ -11,6 +11,8 @@ _VLNV_PART_RE = re.compile(r"^[A-Za-z0-9_.-]*$")
 _VERSION_NUMBERS_RE = re.compile(r"\d+(?:\.\d+)*")
 # The lowest version the solver gives a set of numbers, below its pre-releases
 _BEFORE_PRERELEASES = ".dev0"
+# The zeros in front of a number, but not a lone 0
+_LEADING_ZEROS_RE = re.compile(r"(?<!\d)0+(?=\d)")
 
 
 @total_ordering
@@ -154,16 +156,16 @@ class Vlnv:
         nextversion = list(map(int, numbers.group().split(".")))
 
         # The solver compares versions as in PEP 386. A version that is not
-        # valid PEP 386 (1.0alpha1, 1.0RC1, 01.0) sorts below every valid
-        # one, so as a lower bound it would let older versions into the
-        # range. The version must not sort below its numbers' .dev0
+        # valid PEP 386 (1.0alpha1, 1.0RC1) sorts below every valid one, so as
+        # a lower bound it would let older versions into the range. The
+        # version must not sort below its numbers' .dev0
         from okonomiyaki.errors import InvalidEnpkgVersion
         from okonomiyaki.versions import EnpkgVersion
 
         lowest = ".".join(map(str, nextversion)) + _BEFORE_PRERELEASES
         try:
             below = EnpkgVersion.from_string(
-                f"{self.version}-{self.revision}"
+                self.solver_version()
             ) < EnpkgVersion.from_string(f"{lowest}-0")
         except InvalidEnpkgVersion:
             raise SyntaxError(
@@ -234,6 +236,22 @@ class Vlnv:
             other.version,
         )
 
+    def solver_version(self):
+        """Returns the version and revision as given to the solver.
+
+        The solver sorts a version with leading zeros, e.g. 2022.02, below
+        every valid PEP 386 version, so they are removed: 2022.2. A version
+        that is not valid PEP 386 without them either, e.g. 2022.02a, keeps
+        them. It still sorts below every valid one, but the solver compares
+        two such versions as text, where 02a is below 10a and 2a is not.
+        """
+        from okonomiyaki.versions import PEP386WorkaroundVersion
+
+        version = _LEADING_ZEROS_RE.sub("", self.version)
+        if PEP386WorkaroundVersion.from_string(version).is_worked_around:
+            version = self.version
+        return f"{version}-{self.revision}"
+
     def vln_str(self):
         """Returns a string with <vendor>:<library>:<name>"""
         return f"{self.vendor}:{self.library}:{self.name}"
@@ -244,14 +262,11 @@ def compare_relation(vlvn_a: Vlnv, relation: str, vlvn_b: Vlnv):
     against a dependency. Returns boolean."""
     from okonomiyaki.versions import EnpkgVersion
 
-    def version_str(v):
-        return f"{v.version}-{v.revision}"
-
     valid_version = False
 
     if vlvn_a.vln_str() == vlvn_b.vln_str():
-        ver_a = EnpkgVersion.from_string(version_str(vlvn_a))
-        ver_b = EnpkgVersion.from_string(version_str(vlvn_b))
+        ver_a = EnpkgVersion.from_string(vlvn_a.solver_version())
+        ver_b = EnpkgVersion.from_string(vlvn_b.solver_version())
         if relation == "==":
             valid_version = ver_a == ver_b
         elif relation == ">":
