@@ -271,3 +271,16 @@ def test_vlvn_compare_relation():
     assert not compare_relation(
         Vlnv(":peripherals:uart16550:1.5.0a1"), "~", version_1_4
     )
+
+
+def test_vlnv_revision_equality_and_ordering():
+    r0 = Vlnv("::foo:1.0")
+    r1 = Vlnv("::foo:1.0-r1")
+    r1_dup = Vlnv("::foo:1.0-r1")
+
+    assert r0 != r1
+    assert r1 == r1_dup
+    assert hash(r1) == hash(r1_dup)
+    assert r0 < r1
+    assert not (r1 < r0)
+    assert len({r0, r1, r1_dup}) == 2
