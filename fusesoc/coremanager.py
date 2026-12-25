@@ -508,6 +508,8 @@ class CoreManager:
         if not os.path.isdir(path):
             raise OSError(path + " is not a directory")
         logger.debug("Checking for cores in " + path)
+        # Compared with resolved paths below, so resolve symlinks here too
+        ignored_dirs = {os.path.realpath(d) for d in ignored_dirs}
         visited = set()
         for root, dirs, files in os.walk(path, followlinks=True):
             ignore_tree = ("FUSESOC_IGNORE" in files) or (

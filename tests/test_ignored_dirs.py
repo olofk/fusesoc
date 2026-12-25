@@ -53,3 +53,21 @@ def test_ignored_dirs():
         conf1.cores_root = td
         fs1 = Fusesoc(conf1)
         assert len(fs1.get_cores()) == 1
+
+
+def test_ignored_dirs_symlink(tmp_path):
+    """Check that a symlink in ignored_dirs is not searched, like bazel-out."""
+    workspace = tmp_path / "workspace"
+    output = tmp_path / "output"
+    for directory, version in [(workspace, "1.0"), (output, "2.0")]:
+        directory.mkdir()
+        (directory / "foo.core").write_text(EXAMPLE_CORE.format(version=version))
+    (workspace / "bazel-out").symlink_to(output, target_is_directory=True)
+
+    conf_path = workspace / "fusesoc.conf"
+    conf_path.write_text("[main]\nignored_dirs = bazel-out\n")
+
+    conf = Config(str(conf_path))
+    conf.cores_root = str(workspace)
+    cores = Fusesoc(conf).get_cores()
+    assert list(cores) == ["::dummy:1.0"]
