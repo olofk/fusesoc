@@ -96,14 +96,37 @@ class Git(Provider):
             raise RuntimeError(str(e))
 
     @staticmethod
+    def _leave_detached_head(library: Library) -> None:
+        """Switch to the default branch of origin if no branch is checked out,
+        e.g. when sync-version was a tag and has been removed since. git pull
+        normally fails without a branch."""
+
+        def symbolic_ref(name: str) -> subprocess.CompletedProcess[str]:
+            git_args = ["-C", library.location, "symbolic-ref", "-q", name]
+            return subprocess.run(["git"] + git_args, capture_output=True, text=True)
+
+        # Exit code 1 means detached HEAD. Other errors are left to git pull.
+        if symbolic_ref("HEAD").returncode != 1:
+            return
+        # Not set in e.g. a clone of a single tag, where git pull still works
+        default = symbolic_ref("refs/remotes/origin/HEAD")
+        if default.returncode:
+            return
+        branch = default.stdout.strip().removeprefix("refs/remotes/origin/")
+        logger.info(f"No branch checked out in {library.name}, switching to {branch}")
+        Launcher("git", ["-C", library.location, "switch", branch]).run()
+
+    @staticmethod
     def update_library(library: Library) -> None:
         download_option = "pull" if not library.sync_version else "fetch"
         git_args = ["-C", library.location, download_option]
         try:
             Git._checkout_library_version(library)
+            if not library.sync_version:
+                Git._leave_detached_head(library)
             Launcher("git", git_args).run()
             Git._update_library_submodules(library)
-        except subprocess.CalledProcessError as e:
+        except (subprocess.CalledProcessError, FileNotFoundError) as e:
             raise RuntimeError(str(e))
 
     def _checkout(self, local_dir: str) -> None:
