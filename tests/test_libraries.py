@@ -369,3 +369,75 @@ def test_library_add_existing_git_checkout_local_path(tmp_path, monkeypatch, cap
             Library("mylib", location, "git", "./repo")
         )
     assert f"Reusing existing checkout in {location}" in caplog.text
+
+
+def _git(path, *args):
+    """Run git in path and return its output."""
+    git = ["git", "-C", str(path)]
+    git += ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+    git += ["-c", "commit.gpgsign=false"]
+    return subprocess.check_output(git + list(args), text=True).strip()
+
+
+def test_library_update_after_sync_version_removed(tmp_path, caplog):
+    from fusesoc.library import Library
+    from fusesoc.librarymanager import LibraryManager
+
+    repo = tmp_path / "repo"
+    location = str(tmp_path / "mylib")
+    uri = _git_repo(repo)
+    _git(repo, "tag", "v1.0")
+    _git(repo, "branch", "-M", "trunk")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "second")
+
+    # With sync-version, the checkout stays at the tag
+    lm = LibraryManager()
+    lm.add_library(Library("mylib", location, "git", uri, "v1.0"))
+    lm.update()
+    lm.update()
+    assert _git(location, "branch", "--show-current") == ""
+    assert _git(location, "rev-parse", "HEAD") == _git(repo, "rev-parse", "v1.0")
+
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "third")
+    lm.add_library(Library("mylib", location, "git", uri))
+    lm.update()
+    assert "Failed to update library" not in caplog.text
+    assert _git(location, "branch", "--show-current") == "trunk"
+    assert _git(location, "rev-parse", "HEAD") == _git(repo, "rev-parse", "HEAD")
+
+
+def test_library_update_single_tag_clone(tmp_path):
+    from fusesoc.library import Library
+    from fusesoc.provider.git import Git
+
+    # There is no default branch to switch to, but git pull works
+    repo = tmp_path / "repo"
+    location = str(tmp_path / "mylib")
+    uri = _git_repo(repo)
+    _git(repo, "tag", "v1.0")
+    clone = ["git", "clone", "-q", "--depth", "1", "--branch", "v1.0"]
+    subprocess.run(clone + [uri, location], check=True)
+
+    Git.update_library(Library("mylib", location, "git", uri))
+    assert _git(location, "rev-parse", "HEAD") == _git(repo, "rev-parse", "v1.0")
+
+
+def test_library_update_keeps_branch(tmp_path):
+    from fusesoc.library import Library
+    from fusesoc.provider.git import Git
+
+    # A checked out branch is updated, even if it is not the default branch
+    repo = tmp_path / "repo"
+    location = str(tmp_path / "mylib")
+    uri = _git_repo(repo)
+    _git(repo, "branch", "stable")
+    Git.init_library(Library("mylib", location, "git", uri, "stable"))
+
+    _git(repo, "checkout", "-q", "stable")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "second")
+    stable = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "-")
+
+    Git.update_library(Library("mylib", location, "git", uri))
+    assert _git(location, "branch", "--show-current") == "stable"
+    assert _git(location, "rev-parse", "HEAD") == stable
