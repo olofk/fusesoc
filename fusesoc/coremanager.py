@@ -156,8 +156,10 @@ class CoreDB:
         return found
 
     def load_lockfile(self, filepath: pathlib.Path, disable_store: bool = False):
+        """Load version pins and discard dependency solutions based on the previous pins."""
         mode = LockFileMode.LOAD if disable_store else LockFileMode.STORE
         self._lockfile = LockFile.load(filepath, mode)
+        self._solver_cache_invalidate_all()
 
     def store_lockfile(self, cores):
         if self._lockfile.update(cores):

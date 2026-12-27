@@ -1178,6 +1178,35 @@ def test_depend_conflict_not_pinned_by_lockfile(tmp_path):
         db.solve(Vlnv("::top:0"), {})
 
 
+@pytest.mark.parametrize("warm_cache", [False, True])
+def test_reloading_lockfile_changes_resolution(tmp_path, warm_cache):
+    from fusesoc.vlnv import Vlnv
+
+    db = _conflict_db(tmp_path, ["::b"])
+    lockfile = tmp_path / "fusesoc.lock.yml"
+
+    def resolve():
+        return [str(core.name) for core in db.solve(Vlnv("::top:0"), {})]
+
+    def load(version):
+        lockfile.write_text(
+            f'cores:\n  - name: "::top:0"\n  - name: "::b:{version}"\n',
+            encoding="utf-8",
+        )
+        db.load_lockfile(lockfile, disable_store=True)
+
+    load("1.0")
+    if warm_cache:
+        assert resolve() == ["::b:1.0", "::top:0"]
+
+    load("1.2.5")
+    assert resolve() == ["::b:1.2.5", "::top:0"]
+    lockfile.write_text("cores: invalid\n", encoding="utf-8")
+    with pytest.raises(SyntaxError):
+        db.load_lockfile(lockfile, disable_store=True)
+    assert resolve() == ["::b:1.2.5", "::top:0"]
+
+
 def test_depend_conflict_mapped(tmp_path):
     """A mapping applies to a conflict like to any dependency: with ::c
     mapped to ::b, !::c keeps ::b out."""
