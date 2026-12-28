@@ -313,6 +313,10 @@ capi2_schema = """
             "scope": {
               "description": "**Not used** : Kept for backwards compatibility",
               "type": "string"
+            },
+            "copyto": {
+              "description": "Only for *datatype: file*. Copy the file given by this parameter to this path in the work directory, and set the parameter to the copied path, relative to the work directory. Use *.* to keep the original file name. Relative parameter values are resolved from the directory where FuseSoC is run. An empty parameter value copies nothing.",
+              "type": "string"
             }
           },
           "additionalProperties": false,

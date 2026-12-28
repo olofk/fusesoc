@@ -175,6 +175,7 @@ class Fusesoc:
             edalizer.export()
             Path(work_root).mkdir(parents=True, exist_ok=True)
             edalizer.parse_args(backend_class, backendargs)
+            edalizer.copy_file_parameters()
             edalizer.apply_filters(self.config.filters)
         except SyntaxError as e:
             raise RuntimeError(e.msg)
