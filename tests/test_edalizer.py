@@ -747,3 +747,38 @@ def test_edalizer_parse_args_for_dashed_parameter(
     assert edalizer.edam["parameters"] == {
         name: {"datatype": "str", "paramtype": "vlogdefine", "default": expected}
     }
+
+
+def test_create_edam_cross_drive_fallback(monkeypatch, tmp_path):
+    """Fall back to absolute paths when relpath fails across Windows drives.
+
+    Regression test for https://github.com/olofk/fusesoc/issues/613.
+    """
+    import os
+
+    from fusesoc.config import Config
+    from fusesoc.coremanager import CoreManager
+    from fusesoc.edalizer import Edalizer
+    from fusesoc.librarymanager import Library
+    from fusesoc.vlnv import Vlnv
+
+    tests_dir = os.path.dirname(__file__)
+    cores_dir = os.path.join(tests_dir, "capi2_cores", "misc")
+
+    cm = CoreManager(Config())
+    cm.add_library(Library("edalizer", cores_dir), [])
+    core = cm.get_core(Vlnv("::flow"))
+
+    def raise_cross_drive(path, start=None):
+        raise ValueError("path is on mount 'C:', start on mount 'D:'")
+
+    monkeypatch.setattr("fusesoc.edalizer.os.path.relpath", raise_cross_drive)
+
+    edam = Edalizer(
+        toplevel=core.name,
+        flags={"target": "nothing"},
+        core_manager=cm,
+        work_root=str(tmp_path),
+    ).run()
+
+    assert edam["cores"]["::flow:0"]["core_file"] == os.path.abspath(core.core_file)
