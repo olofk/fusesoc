@@ -40,6 +40,14 @@ def str2bool(v):
         raise argparse.ArgumentTypeError("Boolean value expected.")
 
 
+def _relpath_or_abspath(path, start):
+    """Return path relative to start, or an absolute path if on another drive."""
+    try:
+        return os.path.relpath(path, start)
+    except ValueError:
+        return os.path.abspath(path)
+
+
 class Edalizer:
     def __init__(
         self,
@@ -228,12 +236,12 @@ class Edalizer:
             else:
                 files_root = core.files_root
 
-            rel_root = os.path.relpath(files_root, self.work_root)
+            rel_root = _relpath_or_abspath(files_root, self.work_root)
 
             # Extract core description file
             snippet["cores"] = {
                 str(core.name): {
-                    "core_file": os.path.relpath(core.core_file, self.work_root),
+                    "core_file": _relpath_or_abspath(core.core_file, self.work_root),
                     "dependencies": core.direct_deps,
                     "license": core.get_license(),
                 }
