@@ -355,6 +355,13 @@ class CoreInterface:
             if description:
                 parsed_param["description"] = str(description)
 
+            if core_param.get("copyto"):
+                if datatype != "file":
+                    raise SyntaxError(
+                        f"{self.name}: copyto on parameter {name} requires datatype file"
+                    )
+                parsed_param["copyto"] = str(core_param["copyto"])
+
             if "default" in core_param:
                 parsed_param["default"] = _parse_param_value(
                     name, datatype, core_param["default"]

@@ -93,6 +93,7 @@ class Parameter(FrozenModel, Generic[ExprOrStr]):
     default: bool | TextOrExpr[ExprOrStr] | int | float | None = None
     description: str | None = None
     scope: str | None = None  # backwards-compat, unused
+    copyto: TextOrExpr[ExprOrStr] | None = None
 
 
 class Script(FrozenModel, Generic[ExprOrStr]):

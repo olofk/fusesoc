@@ -208,6 +208,73 @@ class Edalizer:
                     dirs_exist_ok=True,
                 )
 
+    def copy_file_parameters(self):
+        """Copy file parameters after applying command-line overrides."""
+        work_root = os.path.abspath(self.work_root)
+        destinations: dict[str, tuple[str, str]] = {}
+
+        for name, param in self.edam.get("parameters", {}).items():
+            copyto = param.pop("copyto", None)
+            if not copyto:
+                continue
+            value = param.get("default")
+            if value is None or value == "":
+                continue
+
+            # Match FileAction: relative paths start where FuseSoC was run.
+            src = os.path.abspath(str(value))
+            if not os.path.isfile(src):
+                raise RuntimeError(
+                    f"Cannot copy parameter '{name}': file '{value}' not found"
+                )
+
+            target = os.path.basename(src) if copyto == "." else copyto
+            win = pathlib.PureWindowsPath(target)
+            target = os.path.normpath(target)
+            dst = os.path.abspath(os.path.join(work_root, target))
+            if (
+                os.path.isabs(target)
+                or win.drive
+                or win.root
+                or ".." in win.parts
+                or dst == work_root
+                or os.path.isdir(dst)
+                or copyto.endswith(("/", os.sep))
+            ):
+                raise RuntimeError(
+                    f"Invalid copyto '{copyto}' for parameter '{name}': "
+                    "expected a file path inside the work directory"
+                )
+
+            if dst in destinations and destinations[dst][1] != src:
+                raise RuntimeError(
+                    f"Parameters '{destinations[dst][0]}' and '{name}' "
+                    f"both copy to '{target}'"
+                )
+            destinations[dst] = (name, src)
+
+            for file in self.edam.get("files", []):
+                if os.path.abspath(os.path.join(work_root, file["name"])) == dst:
+                    if not (os.path.exists(dst) and os.path.samefile(src, dst)):
+                        raise RuntimeError(
+                            f"Cannot copy parameter '{name}' to '{target}': "
+                            "a fileset already uses this path"
+                        )
+
+            try:
+                # Compare contents: two images can have the same size and
+                # modification time but different data.
+                if not os.path.exists(dst) or not cmp(src, dst, shallow=False):
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    # Use the current time so build tools see the changed input.
+                    shutil.copy(src, dst)
+            except OSError as e:
+                raise RuntimeError(f"Cannot copy parameter '{name}': {e}") from e
+
+            # Tools run in the work directory. A relative path keeps working
+            # when the work directory is moved, as with fileset copyto.
+            param["default"] = pathlib.PurePath(target).as_posix()
+
     def create_edam(self):
         first_snippets: list[dict[str, Any]] = []
         snippets: list[dict[str, Any]] = []
